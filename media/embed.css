@@ -1,0 +1,120 @@
+/* The reader inside VS Code or Cursor. The editor's toolbar and status bar take the place of the
+   website's top bar and player, and the editor's theme colours everything around the pages. The
+   pages stay white paper, and the highlights keep their colours, which are made for paper. */
+
+:root {
+  --bg: var(--vscode-editor-background);
+  --ink: var(--vscode-editor-foreground);
+  --muted: var(--vscode-descriptionForeground);
+  --panel: var(--vscode-editorWidget-background);
+  --line: var(--vscode-editorWidget-border, var(--vscode-widget-border, rgba(128, 128, 128, .3)));
+  --soft: var(--vscode-list-hoverBackground);
+  --blue: var(--vscode-focusBorder);
+  --shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 4px 14px -4px var(--vscode-widget-shadow, rgba(0, 0, 0, .35));
+  font-family: var(--vscode-font-family);
+}
+body { color: var(--ink); background: var(--bg); }
+
+/* The website's own controls: the editor has its own. */
+.bar, .player, .welcome, .veil, .toast, .voice-menu, #keyDialog { display: none !important; }
+
+.pages { padding-top: 20px; }
+.page { border-radius: 2px; }
+
+/* Asking about a paragraph: an editor widget, like find or a hover. */
+.chat {
+  border-radius: 6px; background: var(--vscode-editorWidget-background); color: var(--vscode-editorWidget-foreground, var(--ink));
+  border: 1px solid var(--line); box-shadow: 0 4px 18px -4px var(--vscode-widget-shadow, rgba(0, 0, 0, .4));
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  font-family: var(--vscode-font-family);
+}
+@media (max-width: 900px) {
+  .chat { left: 50%; width: calc(100vw - 24px); }
+}
+.chat-q { color: var(--vscode-descriptionForeground); }
+.chat-a span.now { background: var(--vscode-editor-findMatchHighlightBackground, color-mix(in srgb, var(--blue) 22%, transparent)); }
+.chat-form input {
+  border-radius: 2px; color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent); font-family: var(--vscode-font-family);
+}
+.chat-form input::placeholder { color: var(--vscode-input-placeholderForeground); }
+.chat-form input:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.chat-explain {
+  border-radius: 2px; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground);
+}
+.chat-explain:hover { background: var(--vscode-button-secondaryHoverBackground); }
+.chat-send { border-radius: 2px; color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+.chat-send:hover { background: var(--vscode-button-hoverBackground); }
+.chat .icon-btn { color: var(--vscode-icon-foreground, var(--ink)); }
+
+/* The highlight colours, opened from the editor's toolbar menu: in the corner, like a settings widget. */
+.prefs {
+  inset: 10px 14px auto auto; max-height: calc(100vh - 24px); border-radius: 6px;
+  background: var(--vscode-editorWidget-background); color: var(--vscode-editorWidget-foreground, var(--ink));
+  border: 1px solid var(--line); box-shadow: 0 4px 18px -4px var(--vscode-widget-shadow, rgba(0, 0, 0, .4));
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+
+/* ── Opening: a quiet note instead of an empty editor ─────────────────────── */
+main:has(> .pages[hidden])::after {
+  content: 'Opening…'; position: fixed; inset: 0; display: grid; place-items: center;
+  color: var(--vscode-descriptionForeground); font-size: 13px; animation: rd-fade-in .4s .3s both;
+}
+@keyframes rd-fade-in { from { opacity: 0; } }
+
+/* ── Paper colour (set by the extension: reader.pageColor) ─────────────────── */
+/* The page's text is drawn on a canvas; a filter recolours it. The highlights blend onto it, so
+   for dark paper they are retuned to show on dark instead of white. */
+.page canvas { transition: opacity .35s ease, filter .25s ease; }
+.page { transition: background .25s ease; }
+
+/* Dimmed: white paper turned down, for dark themes. Auto picks it there. */
+html[data-paper="dimmed"] .page, html[data-paper="auto"] body.vscode-dark .page { background: #d9d8d4; }
+html[data-paper="dimmed"] .page canvas, html[data-paper="auto"] body.vscode-dark .page canvas { filter: brightness(.84) contrast(1.06); }
+
+/* Sepia: warm paper. */
+html[data-paper="sepia"] .page { background: #f1e7d0; }
+html[data-paper="sepia"] .page canvas { filter: sepia(.32) brightness(.97) contrast(.98); }
+
+/* Night: light text on dark paper. */
+html[data-paper="night"] .page { background: #151515; box-shadow: 0 0 0 1px rgba(255, 255, 255, .07), 0 6px 20px -6px rgba(0, 0, 0, .6); }
+html[data-paper="night"] .page canvas { filter: invert(.88) hue-rotate(180deg) contrast(1.1); }
+html[data-paper="night"] {
+  --hover: rgba(255, 255, 255, .05);
+  --para: rgba(255, 222, 130, .05);
+  --sentence: rgba(255, 186, 40, .42);
+  --box-fill: rgba(255, 214, 110, .17);
+  --box-line: rgba(255, 200, 70, 0);
+  --pick: rgba(255, 255, 255, .07);
+  --pulse: rgba(255, 214, 92, .18);
+  --explain: rgba(96, 160, 255, .2);
+  --explain-deep: rgba(96, 160, 255, .34);
+}
+html[data-paper="night"] .hl-layer, html[data-paper="night"] .blk { mix-blend-mode: normal; }
+html[data-paper="night"] .caption { color: #e8e6e3; background: linear-gradient(var(--box-fill), var(--box-fill)), #232326; }
+
+/* ── How to use it: a small strip of tips at the bottom, the first few times ── */
+.rd-hint {
+  position: fixed; left: 50%; bottom: 16px; z-index: 27; display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap;
+  justify-content: center; width: max-content; max-width: calc(100vw - 32px); padding: 5px 6px 5px 14px; transform: translate(-50%, 8px);
+  font-size: 12px; line-height: 18px; color: var(--vscode-editorWidget-foreground, var(--ink));
+  background: var(--vscode-editorWidget-background); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 4px 18px -4px var(--vscode-widget-shadow, rgba(0, 0, 0, .4));
+  opacity: 0; pointer-events: none; transition: opacity .3s ease, transform .3s ease;
+}
+.rd-hint.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.rd-hint span { white-space: nowrap; color: var(--vscode-descriptionForeground); }
+.rd-hint b { font-weight: 600; color: var(--vscode-editorWidget-foreground, var(--ink)); }
+.rd-hint kbd {
+  display: inline-block; min-width: 16px; margin-right: 2px; padding: 0 4px; text-align: center; font: 11px/16px var(--vscode-font-family);
+  color: var(--vscode-keybindingLabel-foreground, var(--ink)); background: var(--vscode-keybindingLabel-background, var(--soft));
+  border: 1px solid var(--vscode-keybindingLabel-border, var(--line)); border-bottom-color: var(--vscode-keybindingLabel-bottomBorder, var(--line));
+  border-radius: 3px;
+}
+.rd-hint button {
+  width: 22px; height: 22px; margin-left: 2px; border: 0; border-radius: 4px; font-size: 16px; line-height: 1;
+  color: var(--vscode-icon-foreground, var(--ink)); background: transparent; cursor: pointer;
+}
+.rd-hint button:hover { background: var(--vscode-toolbar-hoverBackground, var(--soft)); }
+/* The chat and the sentence box take its place. */
+body:has(.chat:not([hidden])) .rd-hint, body:has(.caption:not([hidden])) .rd-hint { opacity: 0; pointer-events: none; }

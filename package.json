@@ -1,0 +1,372 @@
+{
+  "name": "pdf-reader-aloud",
+  "displayName": "Reader — PDFs Read Aloud",
+  "description": "Opens PDFs in a reader that reads them aloud with natural voices, follows along sentence by sentence, and can have Claude explain, translate or tidy up what it reads.",
+  "version": "0.1.0",
+  "publisher": "your-publisher-id",
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "pdf",
+    "read aloud",
+    "text to speech",
+    "tts",
+    "accessibility",
+    "claude"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "reader.pdf",
+        "displayName": "Reader (read aloud)",
+        "selector": [
+          {
+            "filenamePattern": "*.pdf"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "reader.open",
+        "title": "Open PDF in Reader",
+        "category": "Reader",
+        "icon": "$(book)"
+      },
+      {
+        "command": "reader.play",
+        "title": "Play",
+        "category": "Reader",
+        "icon": "$(play)"
+      },
+      {
+        "command": "reader.pause",
+        "title": "Pause",
+        "category": "Reader",
+        "icon": "$(debug-pause)"
+      },
+      {
+        "command": "reader.toggle",
+        "title": "Play / Pause",
+        "category": "Reader"
+      },
+      {
+        "command": "reader.stop",
+        "title": "Stop Reading",
+        "category": "Reader",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "reader.previous",
+        "title": "Previous",
+        "category": "Reader",
+        "icon": "$(arrow-left)",
+        "enablement": "reader.canSkip"
+      },
+      {
+        "command": "reader.next",
+        "title": "Next",
+        "category": "Reader",
+        "icon": "$(arrow-right)",
+        "enablement": "reader.canSkip"
+      },
+      {
+        "command": "reader.readBy",
+        "title": "Read at a Time…",
+        "category": "Reader",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "reader.voice",
+        "title": "Voice…",
+        "category": "Reader",
+        "icon": "$(unmute)"
+      },
+      {
+        "command": "reader.speed",
+        "title": "Speed…",
+        "category": "Reader",
+        "icon": "$(dashboard)"
+      },
+      {
+        "command": "reader.language",
+        "title": "Read in Another Language…",
+        "category": "Reader",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "reader.captions",
+        "title": "Show or Hide the Sentence Box",
+        "category": "Reader",
+        "icon": "$(comment)"
+      },
+      {
+        "command": "reader.claude",
+        "title": "Turn Claude On or Off",
+        "category": "Reader",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "reader.colours",
+        "title": "Highlight Colours…",
+        "category": "Reader",
+        "icon": "$(symbol-color)"
+      },
+      {
+        "command": "reader.zoomIn",
+        "title": "Zoom In",
+        "category": "Reader",
+        "icon": "$(zoom-in)"
+      },
+      {
+        "command": "reader.zoomOut",
+        "title": "Zoom Out",
+        "category": "Reader",
+        "icon": "$(zoom-out)"
+      },
+      {
+        "command": "reader.setApiKey",
+        "title": "Set Anthropic API Key",
+        "category": "Reader"
+      },
+      {
+        "command": "reader.clearApiKey",
+        "title": "Remove Anthropic API Key",
+        "category": "Reader"
+      },
+      {
+        "command": "reader.goToPage",
+        "title": "Go to Page…",
+        "category": "Reader",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "reader.pageColor",
+        "title": "Page Colour…",
+        "category": "Reader",
+        "icon": "$(color-mode)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "reader.previous",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "navigation@1"
+        },
+        {
+          "command": "reader.play",
+          "when": "activeCustomEditorId == reader.pdf && !reader.playing",
+          "group": "navigation@2"
+        },
+        {
+          "command": "reader.pause",
+          "when": "activeCustomEditorId == reader.pdf && reader.playing",
+          "group": "navigation@2"
+        },
+        {
+          "command": "reader.next",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "navigation@3"
+        },
+        {
+          "command": "reader.readBy",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "1_listen@1"
+        },
+        {
+          "command": "reader.voice",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "1_listen@2"
+        },
+        {
+          "command": "reader.speed",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "1_listen@3"
+        },
+        {
+          "command": "reader.language",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "1_listen@4"
+        },
+        {
+          "command": "reader.captions",
+          "when": "activeCustomEditorId == reader.pdf && reader.translating",
+          "group": "1_listen@5"
+        },
+        {
+          "command": "reader.stop",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "1_listen@6"
+        },
+        {
+          "command": "reader.goToPage",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "2_view@1"
+        },
+        {
+          "command": "reader.zoomIn",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "2_view@2"
+        },
+        {
+          "command": "reader.zoomOut",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "2_view@3"
+        },
+        {
+          "command": "reader.pageColor",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "2_view@4"
+        },
+        {
+          "command": "reader.colours",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "2_view@5"
+        },
+        {
+          "command": "reader.claude",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "3_claude@1"
+        },
+        {
+          "command": "reader.setApiKey",
+          "when": "activeCustomEditorId == reader.pdf",
+          "group": "3_claude@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "reader.open",
+          "when": "resourceExtname == .pdf",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "reader.play",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.pause",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.toggle",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.stop",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.previous",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.next",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.readBy",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.voice",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.speed",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.language",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.captions",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.claude",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.colours",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.zoomIn",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.zoomOut",
+          "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.goToPage",
+          "when": "activeCustomEditorId == reader.pdf"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Reader",
+      "properties": {
+        "reader.model": {
+          "type": "string",
+          "default": "claude-sonnet-5-5",
+          "description": "The Claude model used to prepare pages, translate and explain."
+        },
+        "reader.pageColor": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "white",
+            "dimmed",
+            "sepia",
+            "night"
+          ],
+          "enumDescriptions": [
+            "White paper in light themes, dimmed in dark ones",
+            "The PDF as it is",
+            "White turned down, gentler beside a dark editor",
+            "Warm paper",
+            "Light text on dark pages"
+          ],
+          "description": "How the pages look."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "sync-web": "node scripts/sync-web.mjs",
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/build.mjs --tests && node --test out/test/*.test.js",
+    "vscode:prepublish": "npm run sync-web && npm run typecheck && npm run build -- --production",
+    "package": "vsce package",
+    "publish:vscode": "vsce publish",
+    "publish:openvsx": "ovsx publish"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "ovsx": "^1.4.0",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
+  }
+}
