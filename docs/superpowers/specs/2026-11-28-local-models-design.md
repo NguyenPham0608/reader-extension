@@ -88,15 +88,16 @@ Anti-goals (would be a failure even if it works)
 
 ### Switching (decided after review)
 
-Changing any of these settings **reloads every open reader** (the editor re-sends the file, as it
-does when the PDF changes on disk). This drops every answer the old engine left in the page's memory
-(prepared wording, translations, notes) and stops the background translation. Playback stops; the
-reading position is kept. Switching is rare, so this is acceptable. It does not call
-`editor.keyChanged()`, because the page's `keyChanged` forces the AI on.
+Changing any of these settings **reloads every open reader**. The editor saves each tab's position
+and rebuilds its webview page. The page starts fresh: it asks `/api/status` again, opens the PDF
+where it was left, and has none of the old engine's answers in memory (prepared wording,
+translations, notes). The background translation stops too. Playback stops; the reading position is
+kept. Switching is rare, so this is acceptable. It does not call `editor.keyChanged()`, because the
+page's `keyChanged` forces the AI on.
 
-After a reader reloads, the extension makes the page's on/off match `reader.ai`. If they differ
-and the page reports the AI available, it sends `control('claude')` once. Off therefore applies
-to every tab and stays off.
+Before rebuilding, the editor sets `ai` in the page's saved settings (the `reader.settings`
+JSON the page starts from) to `reader.ai !== 'off'`. Off therefore applies to every tab and stays
+off. Setting an Anthropic key while `reader.ai` is `"off"` also sets it to `"claude"`.
 
 While `reader.ai` is `"local"` and Ollama isn't answering, the extension checks `/api/version` every
 10 s. When Ollama comes up, it calls `editor.keyChanged()`, which re-runs the page's status check
@@ -156,7 +157,7 @@ changes).
 - `version(host, signal)`, `installed(host)` (`GET /api/tags` → names), `pull(host, model, onProgress, signal)`,
   `remove(host, model)` (`DELETE /api/delete`).
 - `chat(host, {model, system, messages, json, onText, signal}) → text`: `POST /api/chat` with
-  `stream: true`, `think: false`, `keep_alive: '30m'`, `options: {num_ctx: 16384, temperature: 0.2}`,
+  `stream: true`, `think: false` (only for models that think, such as Qwen3: Ollama rejects it for others), `keep_alive: '30m'`, `options: {num_ctx: 16384, temperature: 0.2}`,
   and `format: 'json'` when `json` is set (used for `narrate`, whose answer is one JSON object;
   not for `translate`, whose answer is JSON lines). Streams `message.content` to `onText`.
 - Errors map to `ApiError`: connection refused → `503 local_offline` "Ollama isn't running. Start
