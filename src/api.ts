@@ -65,7 +65,8 @@ async function answer(claude: Claude, req: ApiRequest, reply: Reply, signal: Abo
       case '/api/layout':
         return json(reply, await claude.layout(body.doc, int(body.page), body.lines));
       case '/api/narrate':
-        return json(reply, await claude.narrate(body.doc, int(body.page), body.pieces, signal));
+        // Claude's answer is kept even if the page stops waiting (it was paid for); a local one is stopped.
+        return json(reply, await claude.narrate(body.doc, int(body.page), body.pieces, claude.isLocal ? signal : undefined));
       case '/api/glossary': { // asked for ahead of the first translation, which then needn't wait
         const [lang, language] = languageOf(body.lang, body.language);
         const english = body.english in P.ENGLISH ? body.english : 'words';

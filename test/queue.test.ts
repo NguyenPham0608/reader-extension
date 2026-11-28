@@ -85,3 +85,34 @@ test("a failing task doesn't stop the queue", async () => {
   await assert.rejects(pa, /bad/);
   assert.equal(await pb, 'fine');
 });
+
+test('a priority 0 task pre-empts a running priority 1 task, which runs again after it', async () => {
+  const q = new OneAtATime(), log: string[] = [];
+  let tries = 0;
+  const pa = q.run(1, (s) => {
+    log.push('a');
+    if (++tries === 1) return new Promise((_, rej) => s.addEventListener('abort', () => rej(new Error('pre-empted'))));
+    return Promise.resolve('a');
+  });
+  await tick();
+  const c = gate('c', log);
+  const pc = q.run(0, c.fn);
+  await tick();
+  assert.deepEqual(log, ['a', 'c']);
+  c.release();
+  assert.equal(await pc, 'c');
+  assert.equal(await pa, 'a', 'the pre-empted task was run again, not failed');
+  assert.deepEqual(log, ['a', 'c', 'a']);
+});
+
+test('a pre-empted task whose caller gave up is not run again', async () => {
+  const q = new OneAtATime(), log: string[] = [];
+  const ctl = new AbortController();
+  const pa = q.run(1, (s) => { log.push('a'); return new Promise((_, rej) => s.addEventListener('abort', () => rej(new Error('stopped')))); }, ctl.signal);
+  await tick();
+  ctl.abort(new Error('gave up'));
+  await assert.rejects(pa);
+  const pc = q.run(0, async () => { log.push('c'); return 'c'; });
+  assert.equal(await pc, 'c');
+  assert.deepEqual(log, ['a', 'c']);
+});

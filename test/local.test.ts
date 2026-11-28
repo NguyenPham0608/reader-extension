@@ -247,3 +247,66 @@ test('engineChanged stops what Claude is still writing', async () => {
   assert.equal(seen!.aborted, true);
   await assert.rejects(pending);
 });
+
+test('a one-paragraph narration goes ahead of a page already being prepared', async () => {
+  const sent: string[] = [];
+  const fetchFn = (async (url: string, init: RequestInit = {}) => {
+    const p = new URL(String(url)).pathname;
+    if (p !== '/api/chat') return new Response(JSON.stringify({ version: '1', models: [{ name: 'qwen3:8b' }] }));
+    const body = JSON.parse(String(init.body));
+    const task: string = body.messages.at(-1).content;
+    const which = task.includes('1.0: ') ? 'page' : 'paragraph';
+    sent.push(which);
+    if (which === 'page' && sent.filter((s) => s === 'page').length === 1) { // the first try waits until it is stopped
+      return new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+    }
+    return new Response(JSON.stringify({ message: { content: '{"changes": [], "skip": []}' } }) + '\n');
+  }) as unknown as typeof fetch;
+  const claude = new Claude({
+    root: mkdtempSync(path.join(tmpdir(), 'reader-rush-')), apiKey: async () => undefined, saveKey: async () => {},
+    model: () => 'm', log: () => {}, makeClient: () => noAnthropic, engine: () => LOCAL, ollama: new Ollama(() => 'http://o.test', fetchFn),
+  });
+  const doc = await register(claude);
+  const page = api(claude, 'POST', '/api/narrate', { doc, page: 1, pieces: [{ id: '0.0', text: 'a^2' }, { id: '1.0', text: 'b^2' }] });
+  await new Promise((r) => setTimeout(r, 10));
+  const one = await api(claude, 'POST', '/api/narrate', { doc, page: 1, pieces: [{ id: '3.0', text: 'c^2' }] });
+  assert.equal(one.status, 200, one.text);
+  assert.equal((await page).status, 200);
+  assert.deepEqual(sent, ['page', 'paragraph', 'page']);
+});
+
+test("Claude's page preparation is finished and kept even if the page stops waiting", async () => {
+  let streams = 0;
+  const answer = '{"changes": [], "skip": []}';
+  const client = {
+    files: { upload: async () => ({ id: 'file_x' }) },
+    beta: { messages: {
+      create: async () => ({ usage: { cache_creation_input_tokens: 0, cache_read_input_tokens: 0, input_tokens: 0, output_tokens: 0 } }),
+      stream: (_: any, opts: { signal?: AbortSignal } = {}) => {
+        streams++;
+        return {
+          on() { return this; },
+          finalMessage: () => new Promise((resolve, reject) => {
+            opts.signal?.addEventListener('abort', () => reject(new Anthropic.APIUserAbortError()));
+            setTimeout(() => resolve({ stop_reason: 'end_turn', content: [{ type: 'text', text: answer }], usage: { input_tokens: 0, output_tokens: 0 } }), 20);
+          }),
+        };
+      },
+    } },
+  } as unknown as Anthropic;
+  const claude = new Claude({
+    root: mkdtempSync(path.join(tmpdir(), 'reader-keep-')), apiKey: async () => 'sk-test', saveKey: async () => {},
+    model: () => 'm', log: () => {}, makeClient: () => client, engine: () => ({ kind: 'claude' }),
+  });
+  const doc = await register(claude);
+  const body = JSON.stringify({ doc, page: 1, pieces: [{ id: '0.0', text: 'x^2' }] });
+  const ctl = new AbortController();
+  const reply: Reply = { head: () => {}, write: () => {}, end: () => {} };
+  const first = handle(claude, { method: 'POST', path: '/api/narrate', query: '', contentType: 'application/json', body }, reply, ctl.signal);
+  setTimeout(() => ctl.abort(), 5);
+  await first;
+  await new Promise((r) => setTimeout(r, 40));
+  const again = await api(claude, 'POST', '/api/narrate', JSON.parse(body));
+  assert.equal(again.status, 200);
+  assert.equal(streams, 1, 'the answer was kept, not paid for twice');
+});

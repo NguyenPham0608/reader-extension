@@ -406,7 +406,9 @@ export class Claude {
       notesText = `\nSay recurring symbols the same way every time. The app's notes for this document:\n${notes.notation.map((n: any) => `- ${n.symbol}: "${n.say}"`).join('\n')}\n`;
     }
     const task = format(P.NARRATE, { page, notes: notesText, pieces: pieces.map(([i, t]) => `${i}: ${t}`).join('\n') });
-    const data = parseJsonAnswer(await this.run(sha, `prepare page ${page}`, task, undefined, [], !this.isLocal, { signal, priority: 1, json: true }));
+    // One paragraph is what a click or the next sentence is waiting for: it goes before whole pages.
+    const priority = new Set(pieces.map(([i]) => i.split('.')[0])).size === 1 ? 0 : 1;
+    const data = parseJsonAnswer(await this.run(sha, `prepare page ${page}`, task, undefined, [], !this.isLocal, { signal, priority, json: true }));
     const known = new Map(pieces);
     const blocks = new Set(pieces.map(([i]) => i.split('.')[0]));
     const result = {
