@@ -3,10 +3,14 @@
 // The page's words when it can't use the AI and knows no better reason (written for its own server).
 const SERVE_PY = /Claude is off: start the reader with .uv run serve\.py.\.?/;
 
-/** `text` with "Claude" as `label` (unchanged when `label` is null). */
-export function relabel(text: string, label: string | null): string {
-  if (!label) return text;
-  if (SERVE_PY.test(text)) return "Ollama isn't running.";
+/**
+ * `text` with "Claude" as `label` (unchanged when `label` is null). The page's serve.py sentence,
+ * which it says whenever the AI can't be used, becomes `offText`: the editor knows the reason.
+ * Ollama's own messages are left as they are ("…or choose Claude" means Claude).
+ */
+export function relabel(text: string, label: string | null, offText?: string | null): string {
+  if (SERVE_PY.test(text)) return offText || text;
+  if (!label || /\bOllama\b/.test(text)) return text;
   return text.replace(/\bClaude\b/g, label);
 }
 

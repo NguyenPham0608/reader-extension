@@ -41,6 +41,7 @@ export async function handle(claude: Claude, req: ApiRequest, reply: Reply, sign
       if (req.path === '/api/status') return json(reply, await claude.status());
       return json(reply, { error: 'not_found' }, 404);
     }
+    if (claude.isOff && req.path !== '/api/key') throw new ApiError(503, 'ai_off', 'The AI is off. Choose one from the AI menu.');
     if (req.path === '/api/doc') {
       const q = new URLSearchParams(req.query);
       const name = (q.get('name') || 'document').slice(0, 200);

@@ -188,6 +188,20 @@ test('a model downloaded only as its MLX build is used by that name', async () =
   assert.equal(chats[0].model, 'gemma4:12b-mlx');
 });
 
+test('Off: the AI is unavailable and nothing is asked of anyone', async () => {
+  const { claude, chats } = setupLocal(() => 'x', { engine: { kind: 'off' } });
+  const s = (await api(claude, 'GET', '/api/status', '')).json();
+  assert.deepEqual([s.available, s.reason], [false, 'off']);
+  const doc = 'a'.repeat(64);
+  const ex = await api(claude, 'POST', '/api/explain', { doc, page: 1, text: 'P.', before: '', after: '' });
+  assert.deepEqual([ex.status, ex.json().error], [503, 'ai_off']);
+  const tr = await api(claude, 'POST', '/api/translate', { doc, page: 1, urgent: true, lang: 'fr', language: 'French', pieces: [{ id: '0.0', text: 'Hi' }] });
+  assert.deepEqual([tr.status, tr.json().error], [503, 'ai_off']);
+  const reg = await api(claude, 'POST', '/api/doc', pdf, { contentType: 'application/pdf', query: '?name=p' });
+  assert.equal(reg.status, 503);
+  assert.equal(chats.length, 0);
+});
+
 test('the Claude engine reports as before', async () => {
   const s = (await api(setupLocal(() => '', { engine: { kind: 'claude' } }).claude, 'GET', '/api/status', '')).json();
   assert.equal(s.available, true);

@@ -6,7 +6,7 @@ import { promises as fs } from 'node:fs';
 import { handle } from './api';
 import { Claude } from './claude';
 import { buildPage } from './html';
-import { relabel, seedAi } from './wording';
+import { seedAi } from './wording';
 
 export const VIEW_TYPE = 'reader.pdf';
 
@@ -99,12 +99,13 @@ export interface ReaderEditorEvents {
   askKey(): void;
   /** A line for the Reader output channel. */
   log(line: string): void;
+  /** The page's words about Claude, as the editor should say them (the AI chosen may be another). */
+  say(text: string): string;
 }
 
 export class ReaderEditor implements vscode.CustomReadonlyEditorProvider {
   private readonly readers = new Set<Reader>();
   private current: Reader | null = null;
-  private label: string | null = null; // the local model's name, said where the page says "Claude"
 
   constructor(private readonly context: vscode.ExtensionContext, private readonly claude: Claude, private readonly events: ReaderEditorEvents) {}
 
@@ -180,7 +181,7 @@ export class ReaderEditor implements vscode.CustomReadonlyEditorProvider {
           reader.answered(m.id, m.items);
           break;
         case 'toast':
-          toast(relabel(String(m.text), this.label), Number(m.ms) || 4000);
+          toast(this.events.say(String(m.text)), Number(m.ms) || 4000);
           break;
         case 'log':
           this.events.log(`[page ${m.level}] ${m.text}`);
@@ -244,11 +245,6 @@ export class ReaderEditor implements vscode.CustomReadonlyEditorProvider {
       cspSource: webview.cspSource,
       settings: this.context.globalState.get<string>(SETTINGS),
     });
-  }
-
-  /** The local model's name for what the page says about Claude, or null for Claude. */
-  setLabel(label: string | null) {
-    this.label = label;
   }
 
   /**

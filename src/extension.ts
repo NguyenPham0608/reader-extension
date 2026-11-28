@@ -24,6 +24,7 @@ export function activate(context: vscode.ExtensionContext) {
     model: () => vscode.workspace.getConfiguration('reader').get<string>('model') || 'claude-sonnet-5-5',
     log: (line) => output.appendLine(`[claude] ${line}`),
     engine: () => {
+      if (cfg().get('ai') === 'off') return { kind: 'off' };
       const m = localModel();
       return m ? { kind: 'local', model: m.tag, label: m.label, thinks: m.thinks } : { kind: 'claude' };
     },
@@ -52,6 +53,16 @@ export function activate(context: vscode.ExtensionContext) {
 
   // Whether the chosen local model can answer, as last checked (null: not local, or not checked yet).
   let localState: 'ok' | 'offline' | 'missing' | null = null;
+
+  /** Why the AI can't be used, when the editor knows better than the page. */
+  const offText = () => {
+    if (cfg().get('ai') === 'off') return 'The AI is off. Choose one from the AI menu.';
+    const m = localModel();
+    if (m && localState === 'offline') return "Ollama isn't running. Start it, or choose another AI.";
+    if (m && localState === 'missing') return `${m.label} isn't downloaded. Open the AI menu to download it.`;
+    return null;
+  };
+  const say = (text: string) => relabel(text, localModel()?.label ?? null, offText());
 
   const show = (reader: { state: ReaderState | null } | null) => {
     const s = reader?.state;
@@ -87,15 +98,20 @@ export function activate(context: vscode.ExtensionContext) {
     bar.speed.text = `${s.speed}×`;
     bar.speed.tooltip = 'Speed: click to change';
     bar.lang.text = `$(globe) ${s.language}`;
-    const local = localModel(), label = local?.label ?? null;
-    bar.lang.tooltip = relabel(`Reading in ${s.language}, translated by Claude. Click to change.`, label);
-    bar.claude.text = relabel(s.claude.state === 'busy' ? `$(loading~spin) ${s.claude.text}` : `$(sparkle) ${s.claude.text}`, label);
-    bar.claude.tooltip = relabel(s.claude.title, label);
+    const local = localModel();
+    bar.lang.tooltip = say(`Reading in ${s.language}, translated by Claude. Click to change.`);
+    bar.claude.text = say(s.claude.state === 'busy' ? `$(loading~spin) ${s.claude.text}` : `$(sparkle) ${s.claude.text}`);
+    bar.claude.tooltip = say(s.claude.title);
     bar.claude.backgroundColor = s.claude.state === 'problem' ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     if (local && (localState === 'offline' || localState === 'missing')) { // the page's own reason would be wrong
       bar.claude.text = localState === 'offline' ? "$(warning) Ollama isn't running" : `$(warning) ${local.label} not downloaded`;
       bar.claude.tooltip = localState === 'offline' ? 'Start Ollama, or click to choose another AI.' : 'Click to download it, or to choose another AI.';
       bar.claude.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+    }
+    if (cfg().get('ai') === 'off') {
+      bar.claude.text = '$(circle-slash) AI off';
+      bar.claude.tooltip = 'Reading the text exactly as written. Click to choose an AI.';
+      bar.claude.backgroundColor = undefined;
     }
 
     bar.play.show();
@@ -105,7 +121,7 @@ export function activate(context: vscode.ExtensionContext) {
     bar.claude.show();
   };
 
-  const editor = new ReaderEditor(context, claude, { onChange: show, askKey: () => void setKey(), log: (line) => output.appendLine(line) });
+  const editor = new ReaderEditor(context, claude, { onChange: show, askKey: () => void setKey(), log: (line) => output.appendLine(line), say });
 
   // ── The AI chosen: readers start again on a change; a local model is watched ─
 
@@ -131,7 +147,6 @@ export function activate(context: vscode.ExtensionContext) {
     clearInterval(watch);
     localState = null;
     const m = localModel();
-    editor.setLabel(m?.label ?? null);
     if (m) {
       void checkLocal().then(() => { if (localState === 'ok') void claude.warmLocal(); });
       watch = setInterval(() => void checkLocal(), 10_000);

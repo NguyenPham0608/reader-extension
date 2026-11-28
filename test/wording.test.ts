@@ -9,8 +9,16 @@ test('relabel names the local model instead of Claude', () => {
   assert.equal(relabel('Claude off', null), 'Claude off');
 });
 
-test("relabel replaces the page's serve.py message", () => {
-  assert.equal(relabel('Claude is off: start the reader with “uv run serve.py”.', 'Qwen3.5 9B'), "Ollama isn't running.");
+test("relabel replaces the page's serve.py message with the editor's reason", () => {
+  const servePy = 'Claude is off: start the reader with “uv run serve.py”.';
+  assert.equal(relabel(servePy, 'Qwen3.5 9B', "Qwen3.5 9B isn't downloaded."), "Qwen3.5 9B isn't downloaded.");
+  assert.equal(relabel(servePy, null, 'The AI is off.'), 'The AI is off.');
+  assert.equal(relabel(servePy, null), servePy);
+});
+
+test("relabel leaves Ollama's own messages alone", () => {
+  const msg = "Ollama isn't running. Start it, or choose Claude. Reading the text as written for now.";
+  assert.equal(relabel(msg, 'Qwen3.5 9B'), msg);
 });
 
 test('seedAi sets ai and keeps the rest', () => {

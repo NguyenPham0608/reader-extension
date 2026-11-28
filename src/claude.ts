@@ -22,7 +22,7 @@ const LOCAL_BATCH = 6000; // characters of source text in one translation reques
 const LOCAL_PAGE = 12000; // characters of a page it prepares for reading aloud
 
 /** Who answers: Claude, or a model running in Ollama on this computer. */
-export type Engine = { kind: 'claude' } | { kind: 'local'; model: string; label: string; thinks: boolean };
+export type Engine = { kind: 'claude' } | { kind: 'local'; model: string; label: string; thinks: boolean } | { kind: 'off' };
 export interface RunOptions { signal?: AbortSignal; priority?: Priority; json?: boolean }
 
 type English = keyof typeof P.ENGLISH;
@@ -111,6 +111,9 @@ export class Claude {
 
   get isLocal() { return this.engine.kind === 'local'; }
 
+  /** No AI at all: nothing is asked of Claude or of a local model. */
+  get isOff() { return this.engine.kind === 'off'; }
+
   private get ollama(): Ollama {
     if (!this.opts.ollama) throw new ApiError(500, 'api', 'No local model runner was set up.');
     return this.opts.ollama;
@@ -129,6 +132,7 @@ export class Claude {
 
   async status() {
     const e = this.engine;
+    if (e.kind === 'off') return { available: false, reason: 'off', model: '', phonemes: false };
     if (e.kind === 'local') {
       const off = (reason: string) => ({ available: false, reason, model: e.label, phonemes: false });
       if (await this.ollama.version() === null) return off('local_offline');
