@@ -21,7 +21,7 @@ if (!existsSync(join(src, 'app.js')) || !existsSync(join(src, 'serve.py'))) {
 // that makes a plain web host cross-origin isolated (a webview has its own), tests and caches.
 const FILES = [
   'index.html', 'style.css', 'app.js', 'ai.js', 'cache.js', 'neural.js', 'speakable.js', 'voices.js',
-  'vieneu-turbo-lib.js', 'vieneu-turbo-worker.js',
+  'textlayout.js', 'vieneu-turbo-lib.js', 'vieneu-turbo-worker.js',
 ];
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });

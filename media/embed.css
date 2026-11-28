@@ -80,15 +80,15 @@ html[data-paper="sepia"] .page canvas { filter: sepia(.32) brightness(.97) contr
 html[data-paper="night"] .page { background: #151515; box-shadow: 0 0 0 1px rgba(255, 255, 255, .07), 0 6px 20px -6px rgba(0, 0, 0, .6); }
 html[data-paper="night"] .page canvas { filter: invert(.88) hue-rotate(180deg) contrast(1.1); }
 html[data-paper="night"] {
-  --hover: rgba(255, 255, 255, .05);
-  --para: rgba(255, 222, 130, .05);
+  --hover: rgba(255, 255, 255, .28);
+  --para: rgba(255, 190, 60, .9);
   --sentence: rgba(255, 186, 40, .42);
   --box-fill: rgba(255, 214, 110, .17);
   --box-line: rgba(255, 200, 70, 0);
   --pick: rgba(255, 255, 255, .07);
-  --pulse: rgba(255, 214, 92, .18);
-  --explain: rgba(96, 160, 255, .2);
-  --explain-deep: rgba(96, 160, 255, .34);
+  --pulse: rgba(255, 190, 60, .25);
+  --explain: rgba(96, 160, 255, .1);
+  --explain-deep: rgba(120, 175, 255, .9);
 }
 html[data-paper="night"] .hl-layer, html[data-paper="night"] .blk { mix-blend-mode: normal; }
 html[data-paper="night"] .caption { color: #e8e6e3; background: linear-gradient(var(--box-fill), var(--box-fill)), #232326; }

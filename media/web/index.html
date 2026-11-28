@@ -34,18 +34,18 @@
     --green: #0f9d6c;
     --blue: #2563eb;
     /* Highlights sit on the white page and blend like a marker, so they are the same in both themes.
-       Reading is one highlighter at three strengths: a faint wash on the paragraph, a soft fill on
-       the sentence, a stronger mark on the word; black text stays above 12:1 where all three meet.
+       Reading: a bar in the margin beside the paragraph, a soft highlighter fill on the sentence and a
+       stronger mark on the word, all one amber; black text stays above 12:1 where they meet.
        The sentence has no outline by default (it can be given one in the highlight colours). */
-    --hover: rgba(128, 112, 84, .08);
-    --para: rgba(255, 228, 140, .14);
+    --hover: rgba(110, 100, 80, .3);       /* the bar beside the paragraph under the pointer */
+    --para: rgba(232, 156, 0, .9);         /* the bar beside the paragraph being read */
     --sentence: rgba(255, 178, 0, .48);
-    --explain: rgba(66, 138, 255, .24);
-    --explain-deep: rgba(66, 138, 255, .4);
+    --explain: rgba(66, 138, 255, .1);
+    --explain-deep: rgba(50, 120, 245, .85);
     --box-fill: rgba(255, 214, 70, .32);
     --box-line: rgba(214, 150, 0, 0);
     --pick: rgba(90, 84, 72, .09); /* the sentence under the pointer, that a click would read: a grey, apart from the reading */
-    --pulse: rgba(255, 214, 92, .34);
+    --pulse: rgba(232, 156, 0, .25);
     --zoom: 1;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
@@ -148,16 +148,24 @@
   .sbox.pick path { fill: var(--pick); stroke: none; }
   .sbox.sentence { animation: sbox-in .18s ease-out; }
   @keyframes sbox-in { from { opacity: 0; } }
+  /* A paragraph is marked by a slim bar in the margin beside it, leaving its text to the
+     sentence and the word: grey under the pointer, amber while it is read (pulsing while the
+     voice gets ready), blue while Claude talks about it. */
   .blk {
-    position: absolute; padding: 0; border: 0; border-radius: 9px; background: transparent;
+    position: absolute; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
     mix-blend-mode: multiply; transition: background .22s ease; -webkit-tap-highlight-color: transparent;
   }
-  .blk:hover, .blk.hover { background: var(--hover); }
-  .keys .blk:not(.active, .selected, .explain, .chosen):is(:hover, .hover) { background: transparent; } /* moving by the arrow keys */
-  .blk.active, .blk.selected { background: var(--para); } /* being read; or read to its end and kept, to hear a sentence again */
-  .blk.active.pending { animation: breathe 1.3s ease-in-out infinite; }
+  .blk::before {
+    content: ''; position: absolute; left: -5px; top: 2px; bottom: 2px; width: 3px; border-radius: 3px;
+    background: transparent; transition: background .22s ease;
+  }
+  .blk:hover::before, .blk.hover::before { background: var(--hover); }
+  .keys .blk:not(.active, .selected, .explain, .chosen):is(:hover, .hover)::before { background: transparent; } /* moving by the arrow keys */
+  .blk.active::before, .blk.selected::before { background: var(--para); } /* being read; or read to its end and kept, to hear a sentence again */
+  .blk.active.pending::before { animation: breathe 1.1s ease-in-out infinite; }
   .blk.explain, .blk.chosen { background: var(--explain); }
-  .blk.explain.pending { animation: breathe-explain 1.3s ease-in-out infinite; }
+  .blk.explain::before, .blk.chosen::before { background: var(--explain-deep); }
+  .blk.explain.pending::before { animation: breathe-explain 1.1s ease-in-out infinite; }
   .blk:focus-visible { outline: 2px solid #c98a00; outline-offset: 1px; }
 
   /* ── Player ──────────────────────────────────────────── */
@@ -259,7 +267,7 @@
   }
   .prefs h2 { margin: 0 0 10px; font-size: 15px; letter-spacing: -.01em; }
   .prefs-sample { margin: 0 0 12px; padding: 12px 12px; border-radius: 10px; background: #fff; color: #1c1b19; font: 15px/1.9 Georgia, serif; }
-  .prefs-sample > span { display: block; padding: 2px 6px; border-radius: 8px; background: var(--para); mix-blend-mode: multiply; }
+  .prefs-sample > span { display: block; padding: 2px 6px 2px 10px; border-radius: 2px; box-shadow: inset 3px 0 0 var(--para); mix-blend-mode: multiply; }
   .prefs-sample .s-box { padding: 2px 3px; border-radius: 6px; background: var(--box-fill); box-shadow: 0 0 0 1.5px var(--box-line); }
   .prefs-sample .s-word { padding: 2px 1px; border-radius: 5px; background: var(--sentence); }
   .prefs-row { display: grid; grid-template-columns: 1fr 34px 86px 26px; align-items: center; gap: 8px; padding: 5px 0; }
@@ -320,7 +328,7 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes twinkle { 50% { opacity: .35; transform: scale(.8); } }
   @keyframes breathe { 50% { background: var(--pulse); } }
-  @keyframes breathe-explain { 50% { background: var(--explain-deep); } }
+  @keyframes breathe-explain { 50% { background: var(--explain); } }
 
   /* Narrow windows: the chat keeps clear of the controls on the left. */
   @media (max-width: 900px) {
