@@ -320,6 +320,10 @@
         {
           "command": "reader.goToPage",
           "when": "activeCustomEditorId == reader.pdf"
+        },
+        {
+          "command": "reader.claude",
+          "when": "false"
         }
       ]
     },

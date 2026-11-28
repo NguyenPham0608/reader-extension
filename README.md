@@ -41,9 +41,10 @@ set by `reader.model` (default `claude-sonnet-5-5`).
 ## Free local models
 
 Instead of Claude, a free AI model can run on your own computer through
-[Ollama](https://ollama.com). Nothing is billed and nothing leaves the computer.
+[Ollama](https://ollama.com). Nothing is billed, and with Ollama on this computer (the default),
+nothing leaves it.
 
-1. Click the ✨ AI item in the status bar (or **…** → **AI…** in the editor's title bar).
+1. Click the ✨ AI item in the status bar (or **…** → **Choose AI…** in the editor's title bar).
 2. Click ⬇ next to a model. If Ollama isn't installed, you're asked to install it once; the
    download carries on by itself when it starts.
 3. When it says the model is ready, choose **Use it**.
@@ -57,7 +58,7 @@ Instead of Claude, a free AI model can run on your own computer through
 Local models are slower and less accurate than Claude, and they leave out a few things: reading
 the whole document first, keeping a glossary for translations, finding paragraphs on complicated
 pages (the reader's own paragraphs are used), and translating ahead of where you are reading
-(each page is translated as you reach it). Switching AI reloads the open PDFs at the same spot.
+(each paragraph is translated as you reach it). Switching AI reloads the open PDFs at the same spot.
 
 Settings: `reader.ai` (`claude`, `local` or `off`), `reader.localModel` (any Ollama model name),
 `reader.ollamaHost` (default `http://127.0.0.1:11434`).

@@ -116,7 +116,10 @@ export function registerAiMenu(deps: AiMenuDeps) {
       void vscode.window.showErrorMessage(`Could not delete ${m.label}: ${e instanceof Error ? e.message : e}`);
       return;
     }
-    if (cfg().get('ai') === 'local' && cfg().get('localModel') === name) await setAi('claude');
+    if (cfg().get('ai') === 'local' && cfg().get('localModel') === name) {
+      await setAi('off'); // not Claude: that would start billing someone who chose a free model
+      void vscode.window.showInformationMessage(`${m.label} was deleted, so the AI is off. Choose another from the AI menu.`);
+    }
   }
 
   async function choose(): Promise<void> {
