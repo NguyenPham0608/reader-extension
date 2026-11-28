@@ -4,6 +4,7 @@ import { Choice, MenuKind, Paper, ReaderEditor, ReaderState, VIEW_TYPE, paperSet
 import { Ollama } from './ollama';
 import { DEFAULT_MODEL, modelFor } from './models';
 import { registerAiMenu } from './aimenu';
+import { relabel } from './wording';
 
 const KEY_SECRET = 'reader.anthropicApiKey';
 
@@ -49,6 +50,9 @@ export function activate(context: vscode.ExtensionContext) {
     claude: item('claude', 'AI', 204, 'reader.chooseAi'),
   };
 
+  // Whether the chosen local model can answer, as last checked (null: not local, or not checked yet).
+  let localState: 'ok' | 'offline' | 'missing' | null = null;
+
   const show = (reader: { state: ReaderState | null } | null) => {
     const s = reader?.state;
     void vscode.commands.executeCommand('setContext', 'reader.playing', !!s?.playing);
@@ -83,10 +87,16 @@ export function activate(context: vscode.ExtensionContext) {
     bar.speed.text = `${s.speed}×`;
     bar.speed.tooltip = 'Speed: click to change';
     bar.lang.text = `$(globe) ${s.language}`;
-    bar.lang.tooltip = `Reading in ${s.language}, translated by Claude. Click to change.`;
-    bar.claude.text = s.claude.state === 'busy' ? `$(loading~spin) ${s.claude.text}` : `$(sparkle) ${s.claude.text}`;
-    bar.claude.tooltip = s.claude.title;
+    const local = localModel(), label = local?.label ?? null;
+    bar.lang.tooltip = relabel(`Reading in ${s.language}, translated by Claude. Click to change.`, label);
+    bar.claude.text = relabel(s.claude.state === 'busy' ? `$(loading~spin) ${s.claude.text}` : `$(sparkle) ${s.claude.text}`, label);
+    bar.claude.tooltip = relabel(s.claude.title, label);
     bar.claude.backgroundColor = s.claude.state === 'problem' ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
+    if (local && (localState === 'offline' || localState === 'missing')) { // the page's own reason would be wrong
+      bar.claude.text = localState === 'offline' ? "$(warning) Ollama isn't running" : `$(warning) ${local.label} not downloaded`;
+      bar.claude.tooltip = localState === 'offline' ? 'Start Ollama, or click to choose another AI.' : 'Click to download it, or to choose another AI.';
+      bar.claude.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+    }
 
     bar.play.show();
     if (s.page) bar.page.show();
@@ -96,6 +106,39 @@ export function activate(context: vscode.ExtensionContext) {
   };
 
   const editor = new ReaderEditor(context, claude, { onChange: show, askKey: () => void setKey(), log: (line) => output.appendLine(line) });
+
+  // ── The AI chosen: readers start again on a change; a local model is watched ─
+
+  let watch: NodeJS.Timeout | undefined;
+  /** Check the local model can answer, and when it comes back, have the readers use it. */
+  const checkLocal = async () => {
+    const m = localModel();
+    if (!m) { localState = null; return; }
+    const before = localState;
+    let now: typeof localState = 'offline';
+    if (await ollama.version() !== null) {
+      try { now = await ollama.has(m.tag) ? 'ok' : 'missing'; } catch { now = 'offline'; }
+    }
+    if (localModel()?.tag !== m.tag) return; // changed meanwhile
+    localState = now;
+    if (now === 'ok' && before !== null && before !== 'ok') {
+      editor.keyChanged();
+      void claude.warmLocal();
+    }
+    if (now !== before) show(editor.active);
+  };
+  const followAi = () => {
+    clearInterval(watch);
+    localState = null;
+    const m = localModel();
+    editor.setLabel(m?.label ?? null);
+    if (m) {
+      void checkLocal().then(() => { if (localState === 'ok') void claude.warmLocal(); });
+      watch = setInterval(() => void checkLocal(), 10_000);
+    }
+  };
+  followAi();
+  let aiTimer: NodeJS.Timeout | undefined;
 
   // ── Commands ───────────────────────────────────────────────────────────────
 
@@ -214,6 +257,15 @@ export function activate(context: vscode.ExtensionContext) {
       if (chosen) await vscode.workspace.getConfiguration('reader').update('pageColor', chosen.value, vscode.ConfigurationTarget.Global);
     }),
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('reader.pageColor')) editor.paperChanged(); }),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!['reader.ai', 'reader.localModel', 'reader.ollamaHost'].some((k) => e.affectsConfiguration(k))) return;
+      clearTimeout(aiTimer); // the menu can change two settings at once: start the readers again once
+      aiTimer = setTimeout(() => {
+        followAi();
+        void editor.aiChanged(cfg().get('ai') !== 'off');
+      }, 300);
+    }),
+    { dispose: () => { clearInterval(watch); clearTimeout(aiTimer); } },
     vscode.commands.registerCommand('reader.zoomIn', onActive((r) => r.control('zoom', 1.12))),
     vscode.commands.registerCommand('reader.zoomOut', onActive((r) => r.control('zoom', 1 / 1.12))),
     vscode.commands.registerCommand('reader.setApiKey', setKey),

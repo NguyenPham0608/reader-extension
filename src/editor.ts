@@ -6,6 +6,7 @@ import { promises as fs } from 'node:fs';
 import { handle } from './api';
 import { Claude } from './claude';
 import { buildPage } from './html';
+import { relabel, seedAi } from './wording';
 
 export const VIEW_TYPE = 'reader.pdf';
 
@@ -36,7 +37,11 @@ class Reader {
   private readonly asked = new Map<number, (items: Choice[]) => void>();
   private seq = 0;
 
-  constructor(readonly panel: vscode.WebviewPanel, readonly uri: vscode.Uri) {}
+  readonly key: string; // where its position is kept
+
+  constructor(readonly panel: vscode.WebviewPanel, readonly uri: vscode.Uri) {
+    this.key = uri.toString();
+  }
 
   post(message: object) {
     return this.panel.webview.postMessage(message);
@@ -76,8 +81,14 @@ class Reader {
     this.requests.delete(id);
   }
 
-  dispose() {
+  /** Stop every request the page has under way. */
+  abortAll() {
     for (const c of this.requests.values()) c.abort();
+    this.requests.clear();
+  }
+
+  dispose() {
+    this.abortAll();
   }
 }
 
@@ -93,6 +104,7 @@ export interface ReaderEditorEvents {
 export class ReaderEditor implements vscode.CustomReadonlyEditorProvider {
   private readonly readers = new Set<Reader>();
   private current: Reader | null = null;
+  private label: string | null = null; // the local model's name, said where the page says "Claude"
 
   constructor(private readonly context: vscode.ExtensionContext, private readonly claude: Claude, private readonly events: ReaderEditorEvents) {}
 
@@ -112,7 +124,7 @@ export class ReaderEditor implements vscode.CustomReadonlyEditorProvider {
     this.readers.add(reader);
     if (panel.active) this.setCurrent(reader);
     const name = document.uri.path.split('/').pop() || 'document.pdf';
-    const key = document.uri.toString();
+    const key = reader.key;
     const open = (at?: { page: number; frac: number } | null) =>
       reader.post({ type: 'open', name, url: panel.webview.asWebviewUri(document.uri).toString(), at: at ?? undefined });
 
@@ -168,7 +180,7 @@ export class ReaderEditor implements vscode.CustomReadonlyEditorProvider {
           reader.answered(m.id, m.items);
           break;
         case 'toast':
-          toast(String(m.text), Number(m.ms) || 4000);
+          toast(relabel(String(m.text), this.label), Number(m.ms) || 4000);
           break;
         case 'log':
           this.events.log(`[page ${m.level}] ${m.text}`);
@@ -232,6 +244,26 @@ export class ReaderEditor implements vscode.CustomReadonlyEditorProvider {
       cspSource: webview.cspSource,
       settings: this.context.globalState.get<string>(SETTINGS),
     });
+  }
+
+  /** The local model's name for what the page says about Claude, or null for Claude. */
+  setLabel(label: string | null) {
+    this.label = label;
+  }
+
+  /**
+   * The AI was changed: start every reader again, where it was, so none keeps what the old one
+   * said, with the AI on or off as chosen.
+   */
+  async aiChanged(on: boolean) {
+    for (const r of this.readers) {
+      r.abortAll();
+      if (r.state?.at) this.savePosition(r.key, r.state.at);
+    }
+    const seeded = seedAi(this.context.globalState.get<string>(SETTINGS), on);
+    if (seeded !== undefined) await this.context.globalState.update(SETTINGS, seeded);
+    await Promise.all([...this.readers].map((r) => { r.state = null; return this.render(r); }));
+    if (this.current) this.events.onChange(this.current);
   }
 
   /** The API key changed: every open reader asks again what Claude can do. */
