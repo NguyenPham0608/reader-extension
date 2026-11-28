@@ -60,14 +60,14 @@ export async function handle(claude: Claude, req: ApiRequest, reply: Reply, sign
       case '/api/layout':
         return json(reply, await claude.layout(body.doc, int(body.page), body.lines));
       case '/api/narrate':
-        return json(reply, await claude.narrate(body.doc, int(body.page), body.pieces));
+        return json(reply, await claude.narrate(body.doc, int(body.page), body.pieces, signal));
       case '/api/glossary': { // asked for ahead of the first translation, which then needn't wait
         const [lang, language] = languageOf(body.lang, body.language);
         const english = body.english in P.ENGLISH ? body.english : 'words';
         return json(reply, { terms: (await claude.glossary(body.doc, lang, language, english))?.length ?? 0 });
       }
       case '/api/translate':
-        return await translate(claude, body, reply);
+        return await translate(claude, body, reply, signal);
       case '/api/explain':
         return await explain(claude, body, reply, signal);
       default:
@@ -92,7 +92,7 @@ function int(v: unknown): number {
  * sentence. A failure before the first line is an ordinary error reply; after it, a line {error, message}.
  * It carries on if the page stops listening, so what Claude writes is still kept.
  */
-async function translate(claude: Claude, req: any, reply: Reply) {
+async function translate(claude: Claude, req: any, reply: Reply, signal: AbortSignal) {
   let started = false;
   const send = (obj: unknown) => {
     if (!started) { started = true; reply.head(200, 'application/x-ndjson; charset=utf-8'); }
@@ -100,7 +100,9 @@ async function translate(claude: Claude, req: any, reply: Reply) {
   };
   try {
     await claude.translate(req.doc, int(req.page), req.pieces, req.lang, req.language, String(req.english ?? 'words'),
-      !!req.urgent, send, !!req.urgent && !!req.quick);
+      // Claude's translation carries on when the page stops listening (what it writes is kept); a
+      // local model's is stopped, since asking again costs nothing.
+      !!req.urgent, send, !!req.urgent && !!req.quick, claude.isLocal ? signal : undefined);
   } catch (e) {
     if (!started) throw e;
     send({ error: e instanceof ApiError ? e.code : 'bad_request', message: e instanceof Error ? e.message : String(e) });
