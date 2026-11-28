@@ -1,7 +1,7 @@
 // The Ollama client, against a stand-in fetch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Ollama } from '../src/ollama';
+import { Ollama, installedName } from '../src/ollama';
 import { ApiError } from '../src/claude';
 
 type Seen = { url: string; method: string; body: any };
@@ -107,7 +107,14 @@ test('remove and load call the right endpoints', async () => {
   await ollama.remove('qwen3:4b');
   await ollama.load('qwen3:4b');
   assert.deepEqual([seen[0].method, seen[0].url, seen[0].body], ['DELETE', 'http://ollama.test/api/delete', { model: 'qwen3:4b' }]);
-  assert.deepEqual([seen[1].url, seen[1].body], ['http://ollama.test/api/chat', { model: 'qwen3:4b', messages: [], keep_alive: '30m' }]);
+  // With the same options as every chat: other options would make Ollama load it again.
+  assert.deepEqual([seen[1].url, seen[1].body], ['http://ollama.test/api/chat', { model: 'qwen3:4b', messages: [], keep_alive: '30m', options: { num_ctx: 16384, temperature: 0.2 } }]);
+});
+
+test('installedName matches as find does', () => {
+  assert.equal(installedName(['a:latest', 'b:1b-mlx'], 'a'), 'a:latest');
+  assert.equal(installedName(['a:latest', 'b:1b-mlx'], 'b:1b'), 'b:1b-mlx');
+  assert.equal(installedName(['a'], 'c'), null);
 });
 
 test('find gives the installed name, including the Apple-silicon build', async () => {

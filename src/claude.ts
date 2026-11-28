@@ -101,6 +101,7 @@ export class Claude {
   private claims = new Map<string, Map<string, Signal>>(); // translation file → pieces being translated right now
 
   private readonly queue = new OneAtATime(); // a local model answers one request at a time
+  private readonly installedAs = new Map<string, string>(); // local model → the name Ollama has it under
 
   constructor(private readonly opts: ClaudeOptions) {}
 
@@ -120,7 +121,7 @@ export class Claude {
     const e = this.engine;
     if (e.kind !== 'local') return;
     try {
-      await this.ollama.load(e.model);
+      await this.ollama.load(this.installedAs.get(e.model) ?? e.model);
     } catch (err) {
       this.opts.log(`could not load ${e.label}: ${err instanceof Error ? err.message : err}`);
     }
@@ -132,7 +133,9 @@ export class Claude {
       const off = (reason: string) => ({ available: false, reason, model: e.label, phonemes: false });
       if (await this.ollama.version() === null) return off('local_offline');
       try {
-        if (!await this.ollama.has(e.model)) return off('local_missing');
+        const name = await this.ollama.find(e.model);
+        if (!name) return off('local_missing');
+        this.installedAs.set(e.model, name);
       } catch {
         return off('local_offline');
       }
@@ -301,7 +304,7 @@ export class Claude {
     }
     const t = Date.now();
     const answer = await this.queue.run(priority, (s) => this.ollama.chat({
-      model: e.model, system: P.SYSTEM, messages, json, think: e.thinks ? false : undefined, onText, signal: s,
+      model: this.installedAs.get(e.model) ?? e.model, system: P.SYSTEM, messages, json, think: e.thinks ? false : undefined, onText, signal: s,
     }), signal);
     this.opts.log(`${label} on ${e.label}: ${answer.length} characters (${((Date.now() - t) / 1000).toFixed(1)}s)`);
     return answer;

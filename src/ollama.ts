@@ -21,6 +21,14 @@ const offline = () => new ApiError(503, 'local_offline', "Ollama isn't running. 
 const missing = () => new ApiError(409, 'local_missing', "That model isn't downloaded. Open the AI menu to download it.");
 const isAbort = (e: unknown, signal?: AbortSignal) => signal?.aborted || (e instanceof Error && e.name === 'AbortError');
 
+/**
+ * The name `model` is downloaded under among `names`, or null: as given, as `name:latest` for a
+ * name without a size, or as its Apple-silicon (MLX) build, `name-mlx`.
+ */
+export function installedName(names: string[], model: string): string | null {
+  return [model, `${model}:latest`, `${model}-mlx`].find((n) => names.includes(n)) ?? null;
+}
+
 export class Ollama {
   constructor(private readonly host: () => string, private readonly fetchFn: typeof fetch = (...a) => fetch(...a)) {}
 
@@ -101,13 +109,9 @@ export class Ollama {
     return (data.models ?? []).map((m) => m.name);
   }
 
-  /**
-   * The name a model is downloaded under, or null: as given, as `name:latest` for a name without
-   * a size, or as its Apple-silicon (MLX) build, `name-mlx`.
-   */
+  /** The name a model is downloaded under (see `installedName`), or null. */
   async find(model: string): Promise<string | null> {
-    const names = await this.tags();
-    return [model, `${model}:latest`, `${model}-mlx`].find((n) => names.includes(n)) ?? null;
+    return installedName(await this.tags(), model);
   }
 
   async has(model: string): Promise<boolean> {
@@ -126,7 +130,7 @@ export class Ollama {
 
   /** Load a model into memory, so the first real request doesn't wait for it. */
   async load(model: string): Promise<void> {
-    await this.send('/api/chat', { method: 'POST', json: { model, messages: [], keep_alive: KEEP_ALIVE } });
+    await this.send('/api/chat', { method: 'POST', json: { model, messages: [], keep_alive: KEEP_ALIVE, options: OPTIONS } });
   }
 
   /** Ask the model, streaming its answer to `onText`. → the whole answer */

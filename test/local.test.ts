@@ -179,6 +179,15 @@ test('answers are kept per engine', async () => {
   assert.equal(r.status, 409, 'Claude has its own store: the document is unknown there');
 });
 
+test('a model downloaded only as its MLX build is used by that name', async () => {
+  const { claude, chats } = setupLocal(() => 'ok', { engine: { kind: 'local', model: 'gemma4:12b', label: 'Gemma 4 12B', thinks: true }, tags: ['gemma4:12b-mlx'] });
+  const s = (await api(claude, 'GET', '/api/status', '')).json();
+  assert.equal(s.available, true);
+  const doc = await register(claude);
+  await api(claude, 'POST', '/api/explain', { doc, page: 1, text: 'P.', before: '', after: '' });
+  assert.equal(chats[0].model, 'gemma4:12b-mlx');
+});
+
 test('the Claude engine reports as before', async () => {
   const s = (await api(setupLocal(() => '', { engine: { kind: 'claude' } }).claude, 'GET', '/api/status', '')).json();
   assert.equal(s.available, true);

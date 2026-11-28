@@ -1,7 +1,7 @@
 // The AI menu: Claude, a free model on this computer (downloaded from here), or none.
 import * as vscode from 'vscode';
 import * as os from 'node:os';
-import { Ollama } from './ollama';
+import { Ollama, installedName } from './ollama';
 import { LocalModel, MODELS, detailLine, modelFor, progressText } from './models';
 
 export type AiChoice = 'claude' | 'local' | 'off';
@@ -131,7 +131,8 @@ export function registerAiMenu(deps: AiMenuDeps) {
     const mark = (on: boolean, label: string) => `${on ? '$(check)' : '$(blank)'} ${label}`;
 
     /** The name `tag` is downloaded under, if it is. */
-    const installedAs = (tag: string) => installed && [tag, `${tag}:latest`, `${tag}-mlx`].find((n) => installed!.includes(n));
+    const installedAs = (tag: string) => (installed ? installedName(installed, tag) : null);
+    let loaded = false; // until the downloaded models are known, a click could download one again
     const build = () => {
       const items: Item[] = [
         { action: 'claude', label: mark(ai === 'claude', 'Claude'), description: 'uses your Anthropic API key' },
@@ -156,12 +157,14 @@ export function registerAiMenu(deps: AiMenuDeps) {
     let installed: string[] | null = null;
     qp.items = build();
     qp.onDidTriggerItemButton(({ item, button }) => {
+      if (!loaded) return;
       qp.hide();
       if (!item.model) return;
       if (button === DOWNLOAD) void download(item.model);
       else if (button === DELETE) void remove(item.model, installedAs(item.model.tag) || item.model.tag);
     });
     qp.onDidAccept(async () => {
+      if (!loaded) return;
       const item = qp.selectedItems[0];
       qp.hide();
       if (!item) return;
@@ -186,6 +189,7 @@ export function registerAiMenu(deps: AiMenuDeps) {
     const active = qp.items.find((it) => it.label.startsWith('$(check)'));
     if (active) qp.activeItems = [active];
     qp.busy = false;
+    loaded = true;
   }
 
   return { choose, download };
