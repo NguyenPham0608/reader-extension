@@ -1,12 +1,19 @@
 import * as vscode from 'vscode';
 import { ApiError, Claude } from './claude';
 import { Choice, MenuKind, Paper, ReaderEditor, ReaderState, VIEW_TYPE, paperSetting } from './editor';
+import { Ollama } from './ollama';
+import { DEFAULT_MODEL, modelFor } from './models';
+import { registerAiMenu } from './aimenu';
 
 const KEY_SECRET = 'reader.anthropicApiKey';
 
 export function activate(context: vscode.ExtensionContext) {
   const output = vscode.window.createOutputChannel('Reader');
   const secrets = context.secrets;
+  const cfg = () => vscode.workspace.getConfiguration('reader');
+  const ollama = new Ollama(() => cfg().get<string>('ollamaHost') || 'http://127.0.0.1:11434');
+  /** The local model chosen, when the AI is local. */
+  const localModel = () => (cfg().get('ai') === 'local' ? modelFor(cfg().get<string>('localModel') || DEFAULT_MODEL) : null);
 
   const claude = new Claude({
     root: context.globalStorageUri.fsPath,
@@ -15,6 +22,11 @@ export function activate(context: vscode.ExtensionContext) {
     saveKey: (key) => Promise.resolve(secrets.store(KEY_SECRET, key)),
     model: () => vscode.workspace.getConfiguration('reader').get<string>('model') || 'claude-sonnet-5-5',
     log: (line) => output.appendLine(`[claude] ${line}`),
+    engine: () => {
+      const m = localModel();
+      return m ? { kind: 'local', model: m.tag, label: m.label, thinks: m.thinks } : { kind: 'claude' };
+    },
+    ollama,
   });
 
   // ── The status bar: what is being read, and the settings, each one click from changing ──────
@@ -34,7 +46,7 @@ export function activate(context: vscode.ExtensionContext) {
     voice: item('voice', 'Voice', 207, 'reader.voice'),
     speed: item('speed', 'Speed', 206, 'reader.speed'),
     lang: item('lang', 'Language', 205, 'reader.language'),
-    claude: item('claude', 'Claude', 204, 'reader.claude'),
+    claude: item('claude', 'AI', 204, 'reader.chooseAi'),
   };
 
   const show = (reader: { state: ReaderState | null } | null) => {
@@ -121,7 +133,8 @@ export function activate(context: vscode.ExtensionContext) {
     qp.show();
   });
 
-  async function setKey() {
+  /** Ask for an Anthropic key. → whether one was saved */
+  async function setKey(): Promise<boolean> {
     const key = await vscode.window.showInputBox({
       title: 'Connect Claude',
       prompt: 'Claude reads formulas and notation properly, translates, and explains paragraphs. Your Anthropic API key is kept in the editor’s secret storage.',
@@ -129,16 +142,25 @@ export function activate(context: vscode.ExtensionContext) {
       password: true,
       ignoreFocusOut: true,
     });
-    if (!key?.trim()) return;
+    if (!key?.trim()) return false;
     try {
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Checking the key…' }, () => claude.setKey(key.trim()));
     } catch (e) {
       vscode.window.showErrorMessage(e instanceof ApiError ? e.message : `Could not check the key: ${e}`);
-      return;
+      return false;
     }
-    editor.keyChanged();
+    if (cfg().get('ai') === 'off') await cfg().update('ai', 'claude', vscode.ConfigurationTarget.Global); // (that reloads the readers)
+    else editor.keyChanged();
     vscode.window.setStatusBarMessage('$(sparkle) Claude is connected.', 4000);
+    return true;
   }
+
+  const menu = registerAiMenu({
+    ollama,
+    setKey,
+    hasKey: async () => !!((await secrets.get(KEY_SECRET)) || process.env.ANTHROPIC_API_KEY),
+    log: (line) => output.appendLine(`[ai] ${line}`),
+  });
 
   context.subscriptions.push(
     output, ...Object.values(bar),
@@ -163,7 +185,8 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('reader.speed', pick('speed', 'Speed')),
     vscode.commands.registerCommand('reader.language', pick('lang', 'Read in')),
     vscode.commands.registerCommand('reader.captions', onActive((r) => r.control('captions'))),
-    vscode.commands.registerCommand('reader.claude', onActive((r) => r.control('claude'))),
+    vscode.commands.registerCommand('reader.chooseAi', () => menu.choose()),
+    vscode.commands.registerCommand('reader.claude', () => menu.choose()), // its old name
     vscode.commands.registerCommand('reader.colours', onActive((r) => r.control('colours'))),
     vscode.commands.registerCommand('reader.goToPage', onActive(async (r) => {
       const pages = r.state?.pages ?? 0;

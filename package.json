@@ -1,7 +1,7 @@
 {
   "name": "pdf-reader-aloud",
   "displayName": "Reader — PDFs Read Aloud",
-  "description": "Opens PDFs in a reader that reads them aloud with natural voices, follows along sentence by sentence, and can have Claude explain, translate or tidy up what it reads.",
+  "description": "Opens PDFs in a reader that reads them aloud with natural voices, follows along sentence by sentence, and can have Claude, or a free AI model on your own computer, explain, translate or tidy up what it reads.",
   "version": "0.1.2",
   "publisher": "your-publisher-id",
   "license": "UNLICENSED",
@@ -109,8 +109,14 @@
         "icon": "$(comment)"
       },
       {
+        "command": "reader.chooseAi",
+        "title": "Choose AI…",
+        "category": "Reader",
+        "icon": "$(sparkle)"
+      },
+      {
         "command": "reader.claude",
-        "title": "Turn Claude On or Off",
+        "title": "AI…",
         "category": "Reader",
         "icon": "$(sparkle)"
       },
@@ -233,7 +239,7 @@
           "group": "2_view@5"
         },
         {
-          "command": "reader.claude",
+          "command": "reader.chooseAi",
           "when": "activeCustomEditorId == reader.pdf",
           "group": "3_claude@1"
         },
@@ -296,7 +302,7 @@
           "when": "activeCustomEditorId == reader.pdf"
         },
         {
-          "command": "reader.claude",
+          "command": "reader.chooseAi",
           "when": "activeCustomEditorId == reader.pdf"
         },
         {
@@ -343,6 +349,31 @@
             "Light text on dark pages"
           ],
           "description": "How the pages look."
+        },
+        "reader.ai": {
+          "type": "string",
+          "default": "claude",
+          "enum": [
+            "claude",
+            "local",
+            "off"
+          ],
+          "enumDescriptions": [
+            "Claude, with your Anthropic API key",
+            "A free model running in Ollama on this computer",
+            "No AI: read the text exactly as written"
+          ],
+          "description": "Who prepares pages, translates and explains. Choose with Reader: Choose AI…"
+        },
+        "reader.localModel": {
+          "type": "string",
+          "default": "qwen3.5:9b",
+          "description": "The Ollama model used when reader.ai is local. Set by Reader: Choose AI…"
+        },
+        "reader.ollamaHost": {
+          "type": "string",
+          "default": "http://127.0.0.1:11434",
+          "description": "Where Ollama answers."
         }
       }
     }
