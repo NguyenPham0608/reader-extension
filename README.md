@@ -38,6 +38,30 @@ storage. If `ANTHROPIC_API_KEY` is set in the environment the editor starts from
 too. Requests go from the extension to the Anthropic API and are billed to that key. The model is
 set by `reader.model` (default `claude-sonnet-5-5`).
 
+## Free local models
+
+Instead of Claude, a free AI model can run on your own computer through
+[Ollama](https://ollama.com). Nothing is billed and nothing leaves the computer.
+
+1. Click the ✨ AI item in the status bar (or **…** → **AI…** in the editor's title bar).
+2. Click ⬇ next to a model. If Ollama isn't installed, you're asked to install it once; the
+   download carries on by itself when it starts.
+3. When it says the model is ready, choose **Use it**.
+
+| Model | Download | Runs well with |
+|---|---|---|
+| Qwen3.5 4B | 3.3 GB | 8 GB memory |
+| Qwen3.5 9B (default) | 6.6 GB | 16 GB memory |
+| Gemma 4 12B | 7.7 GB | 16 GB memory; best for translation |
+
+Local models are slower and less accurate than Claude, and they leave out a few things: reading
+the whole document first, keeping a glossary for translations, finding paragraphs on complicated
+pages (the reader's own paragraphs are used), and translating ahead of where you are reading
+(each page is translated as you reach it). Switching AI reloads the open PDFs at the same spot.
+
+Settings: `reader.ai` (`claude`, `local` or `off`), `reader.localModel` (any Ollama model name),
+`reader.ollamaHost` (default `http://127.0.0.1:11434`).
+
 The voices run on your machine. Each voice model is downloaded from Hugging Face the first time
 you use it.
 
@@ -77,6 +101,9 @@ How it fits together:
 - `media/embed.css` takes the editor theme's colours and hides the website's own controls.
 - `src/api.ts` and `src/claude.ts` answer those requests the way `serve.py` did, using the same
   prompts and endpoints. Answers are kept in the extension's global storage.
+- With a local model chosen, `src/claude.ts` sends the same prompts to Ollama (`src/ollama.ts`),
+  one at a time, most urgent first (`src/queue.ts`). `src/aimenu.ts` is the AI menu and the
+  download flow; `src/models.ts` the models it offers.
 
 ## Publishing
 

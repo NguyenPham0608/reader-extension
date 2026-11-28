@@ -22,7 +22,8 @@ export const DEFAULT_MODEL = 'qwen3.5:9b';
 
 /** A model from the list, or one set by hand (named by its tag). */
 export function modelFor(tag: string): Pick<LocalModel, 'tag' | 'label' | 'thinks'> & Partial<LocalModel> {
-  return MODELS.find((m) => m.tag === tag) ?? { tag, label: tag, thinks: false };
+  const known = MODELS.find((m) => m.tag === tag || `${m.tag}-mlx` === tag); // (its Apple-silicon build)
+  return known ? { ...known, tag } : { tag, label: tag, thinks: false };
 }
 
 const gb = (bytes: number) => (bytes / 1e9).toFixed(1);

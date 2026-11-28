@@ -101,9 +101,17 @@ export class Ollama {
     return (data.models ?? []).map((m) => m.name);
   }
 
-  async has(model: string): Promise<boolean> {
+  /**
+   * The name a model is downloaded under, or null: as given, as `name:latest` for a name without
+   * a size, or as its Apple-silicon (MLX) build, `name-mlx`.
+   */
+  async find(model: string): Promise<string | null> {
     const names = await this.tags();
-    return names.includes(model) || names.includes(`${model}:latest`);
+    return [model, `${model}:latest`, `${model}-mlx`].find((n) => names.includes(n)) ?? null;
+  }
+
+  async has(model: string): Promise<boolean> {
+    return (await this.find(model)) !== null;
   }
 
   /** Download a model, reporting progress. Aborting stops it; Ollama resumes it next time. */

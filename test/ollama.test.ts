@@ -109,3 +109,11 @@ test('remove and load call the right endpoints', async () => {
   assert.deepEqual([seen[0].method, seen[0].url, seen[0].body], ['DELETE', 'http://ollama.test/api/delete', { model: 'qwen3:4b' }]);
   assert.deepEqual([seen[1].url, seen[1].body], ['http://ollama.test/api/chat', { model: 'qwen3:4b', messages: [], keep_alive: '30m' }]);
 });
+
+test('find gives the installed name, including the Apple-silicon build', async () => {
+  const { ollama } = setup(() => new Response(JSON.stringify({ models: [{ name: 'gemma4:12b-mlx' }, { name: 'qwen3.5:latest' }] })));
+  assert.equal(await ollama.find('gemma4:12b'), 'gemma4:12b-mlx');
+  assert.equal(await ollama.find('qwen3.5'), 'qwen3.5:latest');
+  assert.equal(await ollama.find('qwen3.5:4b'), null);
+  assert.equal(await ollama.has('gemma4:12b'), true);
+});

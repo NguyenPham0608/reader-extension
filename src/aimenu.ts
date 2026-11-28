@@ -106,16 +106,17 @@ export function registerAiMenu(deps: AiMenuDeps) {
     if (await vscode.window.showInformationMessage(`${m.label} is ready.`, 'Use it') === 'Use it') await setAi('local', m.tag);
   }
 
-  async function remove(m: LocalModel) {
+  /** Delete `m`, downloaded as `name`. */
+  async function remove(m: LocalModel, name: string) {
     const ok = await vscode.window.showWarningMessage(`Delete ${m.label} from Ollama? It frees ${m.sizeGB.toFixed(1)} GB.`, { modal: true }, 'Delete');
     if (ok !== 'Delete') return;
     try {
-      await ollama.remove(m.tag);
+      await ollama.remove(name);
     } catch (e) {
       void vscode.window.showErrorMessage(`Could not delete ${m.label}: ${e instanceof Error ? e.message : e}`);
       return;
     }
-    if (cfg().get('ai') === 'local' && cfg().get('localModel') === m.tag) await setAi('claude');
+    if (cfg().get('ai') === 'local' && cfg().get('localModel') === name) await setAi('claude');
   }
 
   async function choose(): Promise<void> {
@@ -129,18 +130,19 @@ export function registerAiMenu(deps: AiMenuDeps) {
     const memGB = os.totalmem() / 1e9;
     const mark = (on: boolean, label: string) => `${on ? '$(check)' : '$(blank)'} ${label}`;
 
-    const build = (installed: string[] | null) => {
-      const isIn = (tag: string) => !!installed && (installed.includes(tag) || installed.includes(`${tag}:latest`));
+    /** The name `tag` is downloaded under, if it is. */
+    const installedAs = (tag: string) => installed && [tag, `${tag}:latest`, `${tag}-mlx`].find((n) => installed!.includes(n));
+    const build = () => {
       const items: Item[] = [
         { action: 'claude', label: mark(ai === 'claude', 'Claude'), description: 'uses your Anthropic API key' },
         { action: 'off', label: 'Free, on this computer', kind: vscode.QuickPickItemKind.Separator } as Item,
       ];
       for (const m of MODELS) {
-        const ready = isIn(m.tag);
+        const ready = !!installedAs(m.tag);
         const downloading = current?.tag === m.tag;
         items.push({
           action: 'model', model: m,
-          label: mark(ai === 'local' && chosenModel === m.tag, `Local · ${m.label}`),
+          label: mark(ai === 'local' && !!chosenModel && modelFor(chosenModel).label === m.label, `Local · ${m.label}`),
           description: downloading ? `downloading ${current!.pct}%` : ready ? 'ready' : m.about,
           detail: detailLine(m, memGB),
           buttons: downloading ? [] : ready ? [DELETE] : [DOWNLOAD],
@@ -152,12 +154,12 @@ export function registerAiMenu(deps: AiMenuDeps) {
     };
 
     let installed: string[] | null = null;
-    qp.items = build(null);
+    qp.items = build();
     qp.onDidTriggerItemButton(({ item, button }) => {
       qp.hide();
       if (!item.model) return;
       if (button === DOWNLOAD) void download(item.model);
-      else if (button === DELETE) void remove(item.model);
+      else if (button === DELETE) void remove(item.model, installedAs(item.model.tag) || item.model.tag);
     });
     qp.onDidAccept(async () => {
       const item = qp.selectedItems[0];
@@ -169,8 +171,8 @@ export function registerAiMenu(deps: AiMenuDeps) {
         return setAi('claude');
       }
       const m = item.model!;
-      if (installed && (installed.includes(m.tag) || installed.includes(`${m.tag}:latest`))) return setAi('local', m.tag);
-      return download(m);
+      const name = installedAs(m.tag);
+      return name ? setAi('local', name) : download(m);
     });
     qp.onDidHide(() => qp.dispose());
     qp.show();
@@ -180,7 +182,7 @@ export function registerAiMenu(deps: AiMenuDeps) {
     } else {
       try { installed = await ollama.tags(); } catch { installed = null; }
     }
-    qp.items = build(installed);
+    qp.items = build();
     const active = qp.items.find((it) => it.label.startsWith('$(check)'));
     if (active) qp.activeItems = [active];
     qp.busy = false;

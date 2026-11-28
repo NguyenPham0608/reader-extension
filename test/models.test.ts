@@ -29,3 +29,10 @@ test('the default model setting is in the list', () => {
   assert.deepEqual(pkg.contributes.configuration.properties['reader.ai'].enum, ['claude', 'local', 'off']);
   assert.equal(pkg.contributes.configuration.properties['reader.ollamaHost'].default, 'http://127.0.0.1:11434');
 });
+
+test('modelFor knows a model by its Apple-silicon build too', () => {
+  const m = modelFor('gemma4:12b-mlx');
+  assert.equal(m.label, 'Gemma 4 12B');
+  assert.equal(m.tag, 'gemma4:12b-mlx', 'the name Ollama knows it by is kept');
+  assert.equal(m.thinks, true);
+});
