@@ -7,6 +7,7 @@ import { handle } from './api';
 import { Claude } from './claude';
 import { buildPage } from './html';
 import { seedAi } from './wording';
+import { Requests } from './requests';
 
 export const VIEW_TYPE = 'reader.pdf';
 
@@ -33,7 +34,7 @@ export interface Choice { label: string; tags: string; about: string; group: str
 
 class Reader {
   state: ReaderState | null = null;
-  private readonly requests = new Map<number, AbortController>();
+  readonly requests = new Requests();
   private readonly asked = new Map<number, (items: Choice[]) => void>();
   private seq = 0;
 
@@ -66,29 +67,8 @@ class Reader {
     this.asked.delete(id);
   }
 
-  startRequest(id: number) {
-    const ctl = new AbortController();
-    this.requests.set(id, ctl);
-    return ctl;
-  }
-
-  endRequest(id: number) {
-    this.requests.delete(id);
-  }
-
-  abortRequest(id: number) {
-    this.requests.get(id)?.abort();
-    this.requests.delete(id);
-  }
-
-  /** Stop every request the page has under way. */
-  abortAll() {
-    for (const c of this.requests.values()) c.abort();
-    this.requests.clear();
-  }
-
   dispose() {
-    this.abortAll();
+    this.requests.abortAll();
   }
 }
 
@@ -190,18 +170,18 @@ export class ReaderEditor implements vscode.CustomReadonlyEditorProvider {
           this.events.askKey();
           break;
         case 'api': {
-          const ctl = reader.startRequest(m.id);
+          const ctl = reader.requests.start(m.id);
           const post = (msg: object) => { if (!ctl.signal.aborted) reader.post({ ...msg, id: m.id }); };
           await handle(this.claude, m, {
             head: (status, contentType) => post({ type: 'api-head', status, contentType }),
             write: (text) => post({ type: 'api-chunk', text }),
             end: () => post({ type: 'api-end' }),
           }, ctl.signal);
-          reader.endRequest(m.id);
+          reader.requests.end(m.id, ctl);
           break;
         }
         case 'api-abort':
-          reader.abortRequest(m.id);
+          reader.requests.abort(m.id);
           break;
       }
     });
@@ -253,7 +233,7 @@ export class ReaderEditor implements vscode.CustomReadonlyEditorProvider {
    */
   async aiChanged(on: boolean) {
     for (const r of this.readers) {
-      r.abortAll();
+      r.requests.abortAll();
       if (r.state?.at) this.savePosition(r.key, r.state.at);
     }
     const seeded = seedAi(this.context.globalState.get<string>(SETTINGS), on);

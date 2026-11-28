@@ -35,7 +35,11 @@ function json(reply: Reply, data: unknown, status = 200) {
   reply.end();
 }
 
-export async function handle(claude: Claude, req: ApiRequest, reply: Reply, signal: AbortSignal): Promise<void> {
+export function handle(claude: Claude, req: ApiRequest, reply: Reply, signal: AbortSignal): Promise<void> {
+  return claude.job(() => answer(claude, req, reply, signal)); // with the AI chosen as it starts, throughout
+}
+
+async function answer(claude: Claude, req: ApiRequest, reply: Reply, signal: AbortSignal): Promise<void> {
   try {
     if (req.method === 'GET') {
       if (req.path === '/api/status') return json(reply, await claude.status());

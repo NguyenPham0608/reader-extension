@@ -276,6 +276,7 @@ export function activate(context: vscode.ExtensionContext) {
       if (!['reader.ai', 'reader.localModel', 'reader.ollamaHost'].some((k) => e.affectsConfiguration(k))) return;
       clearTimeout(aiTimer); // the menu can change two settings at once: start the readers again once
       aiTimer = setTimeout(() => {
+        claude.engineChanged(); // nothing more from the AI chosen before
         followAi();
         void editor.aiChanged(cfg().get('ai') !== 'off');
       }, 300);

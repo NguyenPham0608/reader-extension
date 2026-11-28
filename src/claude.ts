@@ -2,6 +2,7 @@
 // the same prompts, the same answers kept on disk, and the same errors for the page.
 import Anthropic, { toFile } from '@anthropic-ai/sdk';
 import type { BetaMessageParam, MessageCreateParamsBase } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
@@ -102,12 +103,35 @@ export class Claude {
 
   private readonly queue = new OneAtATime(); // a local model answers one request at a time
   private readonly installedAs = new Map<string, string>(); // local model → the name Ollama has it under
+  private readonly pinned = new AsyncLocalStorage<Engine>(); // the AI a request started with, for all of it
+  private switched = new AbortController(); // aborted when the AI chosen changes
 
   constructor(private readonly opts: ClaudeOptions) {}
 
   private get model() { return this.opts.model(); }
 
-  private get engine(): Engine { return this.opts.engine?.() ?? { kind: 'claude' }; }
+  private get engine(): Engine { return this.pinned.getStore() ?? this.opts.engine?.() ?? { kind: 'claude' }; }
+
+  /** Run one request with the AI chosen now, whatever is chosen while it runs. */
+  job<T>(fn: () => Promise<T>): Promise<T> {
+    return this.pinned.run(this.engine, fn);
+  }
+
+  /** The AI chosen changed: stop everything still being written by the one before. */
+  engineChanged() {
+    this.switched.abort();
+    this.switched = new AbortController();
+  }
+
+  /** `signal`, also aborted when the AI chosen changes. (AbortSignal.any isn't in the Node of VS Code 1.85.) */
+  private untilSwitch(signal?: AbortSignal): AbortSignal {
+    const ctl = new AbortController(), switched = this.switched.signal;
+    for (const s of [signal, switched]) {
+      if (!s) continue;
+      if (s.aborted) ctl.abort(s.reason); else s.addEventListener('abort', () => ctl.abort(s.reason), { once: true });
+    }
+    return ctl.signal;
+  }
 
   get isLocal() { return this.engine.kind === 'local'; }
 
@@ -287,7 +311,7 @@ export class Claude {
     const t = Date.now();
     const client = await this.getClient();
     const msg = await this.call(async () => {
-      const stream = client.beta.messages.stream({ max_tokens: 64000, ...this.request(meta, task, turns) }, { signal });
+      const stream = client.beta.messages.stream({ max_tokens: 64000, ...this.request(meta, task, turns) }, { signal: this.untilSwitch(signal) });
       if (onText) stream.on('text', onText);
       return stream.finalMessage();
     }, sha);
@@ -309,7 +333,7 @@ export class Claude {
     const t = Date.now();
     const answer = await this.queue.run(priority, (s) => this.ollama.chat({
       model: this.installedAs.get(e.model) ?? e.model, system: P.SYSTEM, messages, json, think: e.thinks ? false : undefined, onText, signal: s,
-    }), signal);
+    }), this.untilSwitch(signal));
     this.opts.log(`${label} on ${e.label}: ${answer.length} characters (${((Date.now() - t) / 1000).toFixed(1)}s)`);
     return answer;
   }

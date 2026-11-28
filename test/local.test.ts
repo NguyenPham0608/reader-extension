@@ -207,3 +207,43 @@ test('the Claude engine reports as before', async () => {
   assert.equal(s.available, true);
   assert.match(s.cache, /^\d+\.\d+$/);
 });
+
+test('a request keeps the AI it started with, even if the choice changes meanwhile', async () => {
+  let n = 0;
+  const { claude, chats, box } = setupLocal((task) => {
+    n++;
+    if (n === 1) { box.engine = { kind: 'claude' }; return '{"id": "0.0", "say": "Bonjour"}'; } // leaves 0.1 out
+    return '{"id": "0.1", "say": "Au revoir"}';
+  });
+  const doc = await register(claude);
+  const r = await api(claude, 'POST', '/api/translate', { doc, page: 1, urgent: true, lang: 'fr', language: 'French',
+    pieces: [{ id: '0.0', text: 'Hello' }, { id: '0.1', text: 'Goodbye' }] });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(r.text.trim().split('\n').map((l) => JSON.parse(l).id ?? 'done'), ['0.0', '0.1', 'done']);
+  assert.equal(chats.length, 2, 'the piece left out was asked of the same local model');
+});
+
+test('engineChanged stops what Claude is still writing', async () => {
+  let seen: AbortSignal | undefined;
+  const client = {
+    beta: { messages: {
+      stream: (_: any, opts: { signal?: AbortSignal } = {}) => {
+        seen = opts.signal;
+        return {
+          on() { return this; },
+          finalMessage: () => new Promise((_, reject) => opts.signal?.addEventListener('abort', () => reject(new Anthropic.APIUserAbortError()))),
+        };
+      },
+    } },
+  } as unknown as Anthropic;
+  const claude = new Claude({
+    root: mkdtempSync(path.join(tmpdir(), 'reader-switch-')), apiKey: async () => 'sk-test', saveKey: async () => {},
+    model: () => 'm', log: () => {}, makeClient: () => client, engine: () => ({ kind: 'claude' }),
+  });
+  const pending = claude.run('a'.repeat(64), 'test', 'task', undefined, [], false);
+  await new Promise((r) => setImmediate(r));
+  assert.ok(seen, 'the stream was handed a signal');
+  claude.engineChanged();
+  assert.equal(seen!.aborted, true);
+  await assert.rejects(pending);
+});
