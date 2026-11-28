@@ -7,6 +7,7 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { P, format } from './prompts';
 import { Mutex, Signal, readJson, writeJson } from './store';
+import { ApiError } from './errors';
 
 // If Claude's safety classifiers decline a request, the API retries it on a fallback model.
 const BETAS = ['server-side-fallback-2026-07-01'];
@@ -20,11 +21,7 @@ type Line = { id: string; say: string };
 type Term = { term: string; say: string };
 type Meta = { file_id: string; mime: string; name: string; created: number };
 
-export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string) {
-    super(message);
-  }
-}
+export { ApiError };
 
 export interface ClaudeOptions {
   /** Where answers and uploaded documents' ids are kept. */
